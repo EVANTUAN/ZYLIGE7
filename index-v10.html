@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RADAGAP - EVANTUAN (GOLD + ATR + MT5)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- CORE VARIABLES --- */
+        :root {
+            --bg-color: #05080a;
+            --card-bg: rgba(10, 15, 30, 0.4);
+            --border: rgba(107, 139, 164, 0.25);
+            --cyan: #00f3ff;
+            --text-main: #e9ecef;
+            --text-dim: #6b8ba4;
+            --up: #00ffaa;
+            --down: #ff4d4d;
+
+            --neon-green: 0 0 15px rgba(0, 255, 170, 0.4);
+            --neon-red: 0 0 15px rgba(255, 77, 77, 0.4);
+
+            --tp-color: #00ffaa;
+            --sl-color: #ff4d4d;
+            --any-color: #00f3ff;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: var(--bg-color);
+            background-image:
+                linear-gradient(rgba(107, 139, 164, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(107, 139, 164, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            color: var(--text-main);
+            margin: 0; padding: 0;
+            min-height: 100dvh;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        .app-container {
+            width: 100%; max-width: 450px; min-height: 100dvh;
+            display: flex; flex-direction: column;
+            padding: 16px 20px 20px 20px; gap: 10px; position: relative;
+        }
+
+        /* HEADER */
+        .header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; position: relative; }
+
+        .velocity-container {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 2px;
+            background: rgba(107, 139, 164, 0.1); overflow: hidden;
+        }
+
+        #velocity-bar {
+            position: absolute; height: 100%; width: 0%; left: 50%;
+            background: var(--cyan); transition: all 0.2s ease; box-shadow: 0 0 10px var(--cyan);
+        }
+
+        .brand { font-weight: 700; font-size: 1.5rem; letter-spacing: 2px; color: #fff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }
+
+        .live-tag {
+            color: var(--cyan); font-size: 0.8rem; font-weight: 700;
+            background: rgba(0, 243, 255, 0.05); padding: 4px 10px;
+            border: 1px solid rgba(0, 243, 255, 0.3); border-radius: 4px;
+            cursor: pointer; transition: all 0.3s;
+        }
+        .live-tag.muted {
+            color: var(--text-dim); border-color: var(--border); background: transparent;
+        }
+
+        .live-dot {
+            display: inline-block; width: 6px; height: 6px;
+            background-color: var(--cyan); border-radius: 50%; margin-right: 8px;
+            box-shadow: 0 0 5px var(--cyan); transition: all 0.3s ease;
+        }
+        .live-dot.dead { background-color: var(--down); box-shadow: 0 0 8px var(--down); animation: blinkRed 1s infinite; }
+        @keyframes blinkRed { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+
+        /* TOP LIVE SECTION */
+        .btcd-section { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; }
+        .btcd-label { font-size: 0.9rem; color: var(--cyan); font-weight: 700; cursor: pointer; }
+
+        #btcd-input {
+            width: 130px; height: 45px; background: #000;
+            border: 1px solid #1a2533; border-radius: 8px;
+            color: #ffffff; font-size: 1.6rem; font-family: 'Rajdhani', sans-serif;
+            font-weight: 700; text-align: center; outline: none;
+            transition: border-color 0.3s; display: block; line-height: 43px;
+            text-indent: 1.5px; padding: 0 !important; appearance: none;
+            -webkit-appearance: none; letter-spacing: -0.5px; padding-top: 1px !important;
+        }
+        #btcd-input:focus { border-color: var(--cyan); }
+        #btcd-input.manual-mode { border-color: var(--text-dim); color: #fff; background: #111; }
+
+        /* MT5 ACCOUNT BAR */
+        .account-bar {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+        }
+        .acc-card {
+            background: var(--card-bg); padding: 6px 4px; border-radius: 8px;
+            border: 1px solid var(--border); display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+        .acc-val { font-size: 1.05rem; font-weight: 700; color: #fff; margin-top: 1px; }
+
+        /* SCOPE CONTAINER */
+        .scope-container {
+            flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px;
+            position: relative; margin: 2px 0; padding: 15px 0; min-height: 170px;
+            transition: all 0.3s ease; overflow: hidden;
+        }
+        .scope-container::before, .scope-container::after {
+            content: ''; position: absolute; top: 0; bottom: 0; width: 80px;
+            opacity: 0; transition: opacity 0.4s ease; pointer-events: none; z-index: 1;
+        }
+        .scope-container.buy-flow::before {
+            left: 0;
+            background: linear-gradient(to right, rgba(0, 255, 170, 0.15), transparent);
+            opacity: 1;
+        }
+        .scope-container.sell-flow::after {
+            right: 0;
+            background: linear-gradient(to left, rgba(255, 77, 77, 0.15), transparent);
+            opacity: 1;
+        }
+        .scope-corner { position: absolute; width: 15px; height: 15px; border-color: var(--text-dim); border-style: solid; opacity: 0.5; }
+        .tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+        .tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+        .bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+        .br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+
+        #market-gap {
+            font-size: 6.5rem; font-weight: 700; line-height: 1; letter-spacing: -2px;
+            color: #ffffff; text-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            transition: color 0.2s; position: relative; z-index: 10;
+        }
+
+        .gap-meter {
+            width: 85%; height: 4px; background: #1a2533; border-radius: 2px;
+            position: relative; overflow: hidden; margin-top: 15px; z-index: 10;
+        }
+        .gap-indicator {
+            width: 6px; height: 100%; background: #fff; position: absolute; left: 50%;
+            top: 0; transform: translateX(-50%); transition: left 0.15s ease-out; box-shadow: 0 0 8px #fff;
+        }
+        .gap-thresholds {
+            width: 85%; display: flex; justify-content: space-between; margin-top: 5px;
+            font-size: 0.7rem; color: var(--text-dim); font-weight: 600; z-index: 10;
+        }
+        .gap-thresholds span { flex: 1; }
+        .gap-thresholds span:nth-child(1) { text-align: left; }
+        .gap-thresholds span:nth-child(2) { text-align: center; }
+        .gap-thresholds span:nth-child(3) { text-align: right; }
+
+        /* GRID */
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 5px; }
+        .card {
+            background: var(--card-bg); padding: 6px 2px; border-radius: 8px; border: 1px solid var(--border);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 55px;
+            transition: all 0.2s ease;
+        }
+        .label { font-size: 0.6rem; color: var(--text-dim); font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+        .val { font-size: 1rem; font-weight: 600; color: #fff; margin-top: 2px; }
+        .trade-input {
+            background: transparent; border: none; color: #fff; font-family: 'Rajdhani', sans-serif;
+            font-size: 1.1rem; font-weight: 700; width: 100%; padding: 0; margin: 0;
+            outline: none; text-align: center; -moz-appearance: textfield;
+        }
+        .trade-input:focus { color: var(--cyan); }
+        .trade-input::-webkit-outer-spin-button, .trade-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+        /* ACTION BAR */
+        .action-bar {
+            padding: 15px; border-radius: 12px; text-align: center; font-weight: 700;
+            font-size: 1.35rem; text-transform: uppercase; letter-spacing: 1.5px;
+            transition: all 0.3s ease; margin-top: auto;
+        }
+        .neutral { background: var(--card-bg); color: var(--text-dim); border: 1px solid var(--border); }
+        .long { background: rgba(16, 185, 129, 0.2); color: var(--up); border: 1px solid var(--up); box-shadow: var(--neon-green); }
+        .short { background: rgba(239, 68, 68, 0.2); color: var(--down); border: 1px solid var(--down); box-shadow: var(--neon-red); }
+        .pulse { animation: flash 0.3s ease-out; }
+        @keyframes flash { 0% { filter: brightness(2); } 100% { filter: brightness(1); } }
+        .hit-atr { border-color: #38bdf8 !important; box-shadow: 0 0 10px #38bdf8 inset !important; }
+        .hit-tp { border-color: var(--tp-color) !important; box-shadow: 0 0 10px var(--tp-color) inset !important; }
+        .hit-sl { border-color: var(--sl-color) !important; box-shadow: 0 0 10px var(--sl-color) inset !important; }
+        .hit-any { border-color: var(--any-color) !important; box-shadow: 0 0 10px var(--any-color) inset !important; }
+    </style>
+</head>
+
+<body onclick="initTrading()">
+
+    <div class="app-container">
+        <div class="header">
+            <div class="brand">RADAGAP</div>
+            <div class="live-tag" id="sound-btn" onclick="toggleSound(event)">®EVANTUAN</div>
+            <div class="velocity-container"><div id="velocity-bar"></div></div>
+        </div>
+
+        <div class="btcd-section">
+            <div style="display:flex; align-items:center">
+                <span id="connection-dot" class="live-dot dead"></span>
+                <span class="btcd-label" onclick="handleLabelClick()" id="status-label">XAUUSD LIVE (AUTO)</span>
+            </div>
+            <input type="text" id="btcd-input" value="0.00" step="0.01" readonly>
+        </div>
+
+        <!-- THANH SỐ DƯ MT5 & LOT TÍNH TỰ ĐỘNG -->
+        <div class="account-bar">
+            <div class="acc-card">
+                <span class="label">MT5 BALANCE</span>
+                <div id="acc-balance" class="acc-val">$0.00</div>
+            </div>
+            <div class="acc-card">
+                <span class="label">LOT SIZE</span>
+                <div id="acc-lot" class="acc-val" style="color:var(--cyan)">0.000</div>
+            </div>
+            <div class="acc-card">
+                <span class="label">FLOATING P/L</span>
+                <div id="acc-profit" class="acc-val" style="color:var(--text-dim)">$0.00</div>
+            </div>
+        </div>
+
+        <div class="scope-container" id="scope-bg">
+            <div class="scope-corner tl"></div>
+            <div class="scope-corner tr"></div>
+            <div class="scope-corner bl"></div>
+            <div class="scope-corner br"></div>
+            <div id="market-gap">0.00</div>
+            <div class="gap-meter">
+                <div class="gap-indicator" id="gap-visual"></div>
+            </div>
+            <div class="gap-thresholds"><span>TREND (&le;50)</span><span>50</span><span>SIDEWAY (&ge;61.8)</span></div>
+        </div>
+
+        <div class="grid">
+            <!-- 4 ô hiển thị dữ liệu hút từ TradingView (ATR đã +0.5) -->
+            <div class="card"><span class="label">XAUUSD</span>
+                <div id="val-gold" class="val" style="color:#ffd700">0.00</div>
+            </div>
+            <div class="card"><span class="label">CHOP</span>
+                <div id="val-chop" class="val" style="color:#facc15">0.00</div>
+            </div>
+            <div class="card"><span class="label">ADX</span>
+                <div id="val-adx" class="val" style="color:#3b82f6">0.00</div>
+            </div>
+            <div class="card"><span class="label">ATR</span>
+                <div id="val-atr" class="val" style="color:#38bdf8">0.00</div>
+            </div>
+
+            <!-- 4 ô nhập mốc cảnh báo Telegram -->
+            <div class="card" id="card-gold"><span class="label">GOLD-A</span><input type="number" step="any" id="inp-gold" class="trade-input" placeholder="--"></div>
+            <div class="card" id="card-chop"><span class="label">CHOP-A</span><input type="number" step="any" id="inp-chop" class="trade-input" placeholder="--"></div>
+            <div class="card" id="card-adx"><span class="label">ADX-A</span><input type="number" step="any" id="inp-adx" class="trade-input" placeholder="--"></div>
+            <div class="card" id="card-atr"><span class="label">ATR-A</span><input type="number" step="any" id="inp-atr" class="trade-input" placeholder="--"></div>
+        </div>
+
+        <div id="action" class="action-bar neutral">WAITING SIGNAL...</div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-database.js";
+
+        // CONFIG FIREBASE & TELEGRAM
+        const firebaseConfig = { databaseURL: "https://radagap-6bda0-default-rtdb.asia-southeast1.firebasedatabase.app" };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const goldRadarRef = ref(db, 'gold_radar');
+        const goldAtrRef = ref(db, 'gold_atr');
+        const goldAccountRef = ref(db, 'gold_account');
+
+        const TELEGRAM_TOKEN = "8515054406:AAEy6ywkkUqTybyBXKHMZUfLiCdwb1A13Yw";
+        const TELEGRAM_CHAT_ID = "5163898258";
+
+        // CẤU HÌNH GIỚI HẠN BÁO ĐỘNG: TỐI ĐA 3 LẦN, NGHỈ 10 PHÚT
+        const MAX_ALERTS = 3;
+        const ALERT_INTERVAL_MS = 5000;
+        const COOLDOWN_MS = 10 * 60 * 1000;
+        const ATR_OFFSET = 0.5;
+        const RISK_PERCENT = 0.04; // Rủi ro 4% tổng vốn (Hedging 2 đầu -> 2 * SL)
+
+        // MARKET & ACCOUNT DATA
+        let data = { gold: 0, chop: 0, adx: 0, atr: 0, balance: 0 };
+
+        // VELOCITY / MOMENTUM VARIABLES
+        let refVisualGold = 0;
+        let lastMomentumCheck = 0;
+        let currentDiff = 0;
+
+        // AUDIO & ALARM SYSTEM
+        let isMuted = false;
+        let isAlarming = false;
+        let alarmInterval = null;
+        let audioStarted = false;
+        let appState = 0;
+        let lastHeartbeat = 0;
+        let wakeLock = null;
+
+        // TRẠNG THÁI BÁO ĐỘNG CHO 4 Ô TÙY CHỈNH
+        let lastAlertTime = { gold: 0, chop: 0, adx: 0, atr: 0 };
+        let alertCount = { gold: 0, chop: 0, adx: 0, atr: 0 };
+        let alertCooldownUntil = { gold: 0, chop: 0, adx: 0, atr: 0 };
+        let alertDir = { gold: null, chop: null, adx: null, atr: null };
+
+        // TRẠNG THÁI BÁO ĐỘNG ĐỘC LẬP CHO 2 TÍN HIỆU TỰ ĐỘNG
+        let autoState = {
+            sideway: { lastTime: 0, count: 0, cooldownUntil: 0 },
+            trend:   { lastTime: 0, count: 0, cooldownUntil: 0 }
+        };
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const inputEl = document.getElementById('btcd-input');
+        const labelEl = document.getElementById('status-label');
+        const dotEl = document.getElementById('connection-dot');
+
+        const inpGold = document.getElementById('inp-gold');
+        const inpChop = document.getElementById('inp-chop');
+        const inpAdx = document.getElementById('inp-adx');
+        const inpAtr = document.getElementById('inp-atr');
+
+        const cardGold = document.getElementById('card-gold');
+        const cardChop = document.getElementById('card-chop');
+        const cardAdx = document.getElementById('card-adx');
+        const cardAtr = document.getElementById('card-atr');
+
+        window.toggleSound = function (e) {
+            e.stopPropagation();
+            isMuted = !isMuted;
+            const btn = document.getElementById('sound-btn');
+            if (isMuted) {
+                btn.classList.add('muted');
+                window.speechSynthesis.cancel();
+                stopAlarm();
+            } else {
+                btn.classList.remove('muted');
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.connect(g); g.connect(audioCtx.destination);
+                o.start(); o.stop(audioCtx.currentTime + 0.1);
+            }
+        };
+
+        const fieldMap = [
+            { key: 'gold', inp: inpGold, card: cardGold, hitClass: 'hit-tp',  sound: 'tp',  label: 'XAUUSD' },
+            { key: 'chop', inp: inpChop, card: cardChop, hitClass: 'hit-any', sound: 'any', label: 'CHOP' },
+            { key: 'adx',  inp: inpAdx,  card: cardAdx,  hitClass: 'hit-sl',  sound: 'sl',  label: 'ADX' },
+            { key: 'atr',  inp: inpAtr,  card: cardAtr,  hitClass: 'hit-atr', sound: 'any', label: 'ATR' }
+        ];
+
+        let typingTimers = {};
+        fieldMap.forEach(item => {
+            item.inp.addEventListener('input', () => {
+                clearTimeout(typingTimers[item.key]);
+                alertDir[item.key] = null;
+                alertCount[item.key] = 0;
+                alertCooldownUntil[item.key] = 0;
+                typingTimers[item.key] = setTimeout(() => captureDirection(item.key), 600);
+            });
+            item.inp.addEventListener('change', () => captureDirection(item.key));
+        });
+
+        function captureDirection(type) {
+            resetAlerts(type);
+            alertCount[type] = 0;
+            alertCooldownUntil[type] = 0;
+            const item = fieldMap.find(f => f.key === type);
+            const target = parseFloat(item.inp.value);
+            const currVal = data[type];
+            if (!isNaN(target) && target > 0 && currVal > 0) {
+                alertDir[type] = target >= currVal ? 'up' : 'down';
+            } else {
+                alertDir[type] = null;
+            }
+        }
+
+        function resetAlerts(type) {
+            if (type === 'gold') cardGold.classList.remove('hit-tp');
+            if (type === 'chop') cardChop.classList.remove('hit-any');
+            if (type === 'adx')  cardAdx.classList.remove('hit-sl');
+            if (type === 'atr')  cardAtr.classList.remove('hit-atr');
+        }
+
+        function sendTelegramInstant(text) {
+            const url = `https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage?chat_id=${TELEGRAM_CHAT_ID}&text=${encodeURIComponent(text)}`;
+            fetch(url, { mode: 'no-cors' }).catch(() => {});
+        }
+
+        // TÍNH LOT TỰ ĐỘNG THEO CÔNG THỨC ADX.HTML:
+        // Risk = Balance * 4%, SL = ATR (đã +0.5), TP = SL * 2, Lot = Risk / (100 * (2 * SL))
+        function getLotValue() {
+            const bal = data.balance;
+            const sl = data.atr;
+            if (bal > 0 && sl > 0) {
+                const riskAmt = bal * RISK_PERCENT;
+                return riskAmt / (100 * (2 * sl));
+            }
+            return 0;
+        }
+
+        function updateLotCalc() {
+            updateText('acc-lot', getLotValue().toFixed(3));
+        }
+
+        function getTradeMetricsText() {
+            const sl = data.atr;
+            const tp = sl * 2;
+            const lot = getLotValue();
+            return `LOT: ${lot.toFixed(3)}\nSL: ${sl.toFixed(2)} | TP: ${tp.toFixed(2)}`;
+        }
+
+        // CẢNH BÁO TÙY CHỈNH (MINIMAL: ICON CHUÔNG + LOT + SL/TP)
+        function checkCustomAlerts() {
+            const NOW = Date.now();
+
+            fieldMap.forEach(item => {
+                const key = item.key;
+                const target = parseFloat(item.inp.value);
+                const curr = data[key];
+                if (isNaN(target) || target <= 0 || curr <= 0) return;
+
+                if (alertDir[key] === null) {
+                    alertDir[key] = target >= curr ? 'up' : 'down';
+                }
+
+                if (NOW < alertCooldownUntil[key]) return;
+                if (alertCount[key] >= MAX_ALERTS) alertCount[key] = 0;
+
+                const isHit = alertDir[key] === 'up' ? (curr >= target) : (curr <= target);
+                if (isHit && (NOW - lastAlertTime[key] > ALERT_INTERVAL_MS)) {
+                    lastAlertTime[key] = NOW;
+                    alertCount[key] += 1;
+
+                    const msg = `🔔 ${item.label} ALERT: ${curr.toFixed(2)}\n${getTradeMetricsText()}`;
+
+                    sendTelegramInstant(msg);
+                    item.card.classList.add(item.hitClass);
+                    playCustomSound(item.sound);
+                    speak(`${item.label} Alert`);
+                    setTimeout(() => item.card.classList.remove(item.hitClass), 1000);
+
+                    if (alertCount[key] >= MAX_ALERTS) {
+                        alertCooldownUntil[key] = NOW + COOLDOWN_MS;
+                    }
+                }
+            });
+        }
+
+        // CẢNH BÁO TỰ ĐỘNG (MINIMAL: CHẤM XANH/ĐỎ + TRẠNG THÁI + LOT + SL/TP)
+        function triggerAutoAlert(type, statusText, alarmType, voiceText) {
+            const NOW = Date.now();
+            const st = autoState[type];
+
+            if (NOW < st.cooldownUntil) return;
+            if (st.count >= MAX_ALERTS) st.count = 0;
+
+            if (NOW - st.lastTime > ALERT_INTERVAL_MS) {
+                st.lastTime = NOW;
+                st.count += 1;
+
+                const msg = `${statusText}\n${getTradeMetricsText()}`;
+                sendTelegramInstant(msg);
+                startAlarm(alarmType, voiceText);
+
+                if (st.count >= MAX_ALERTS) {
+                    st.cooldownUntil = NOW + COOLDOWN_MS;
+                }
+            }
+        }
+
+        function playCustomSound(type) {
+            if (isMuted || !audioStarted) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'tp') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            } else if (type === 'sl') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(150, now + 0.3);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.8);
+            } else {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(600, now);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.2);
+            }
+            osc.start(now);
+            osc.stop(now + (type === 'any' ? 0.2 : 0.5));
+        }
+
+        function updateText(id, val) {
+            const el = document.getElementById(id);
+            if (el && el.innerText !== val) {
+                el.innerText = val;
+                el.classList.add('pulse');
+                setTimeout(() => el.classList.remove('pulse'), 150);
+            }
+        }
+
+        function render() {
+            const useGold = (appState === 1) ? (parseFloat(inputEl.value) || data.gold) : data.gold;
+            const NOW = Date.now();
+
+            updateText('val-gold', useGold.toFixed(2));
+            updateText('val-chop', data.chop.toFixed(2));
+            updateText('val-adx', data.adx.toFixed(2));
+            updateText('val-atr', data.atr.toFixed(2));
+            updateLotCalc();
+
+            const bigGapEl = document.getElementById('market-gap');
+            bigGapEl.innerText = data.chop.toFixed(2);
+
+            const visualPercent = Math.max(0, Math.min(100, data.chop));
+            document.getElementById('gap-visual').style.left = visualPercent + "%";
+
+            checkCustomAlerts();
+
+            const actEl = document.getElementById('action');
+            const scopeBg = document.getElementById('scope-bg');
+
+            const isSideway = data.chop >= 61.8 && data.adx > 0 && data.adx <= 20;
+            const isStrongTrend = data.chop > 0 && data.chop <= 50 && data.adx >= 22 && data.atr >= 2.0;
+
+            if (isSideway) {
+                actEl.innerText = "SIDEWAY - COMPRESSION";
+                actEl.className = "action-bar long";
+                bigGapEl.style.color = "var(--up)";
+                scopeBg.style.borderColor = "var(--up)";
+
+                triggerAutoAlert(
+                    'sideway',
+                    '🟢 SIDEWAY - COMPRESSION',
+                    'long',
+                    'Sideway Compression'
+                );
+            } else if (isStrongTrend) {
+                actEl.innerText = "STRONG TREND - BREAKOUT";
+                actEl.className = "action-bar short";
+                bigGapEl.style.color = "var(--down)";
+                scopeBg.style.borderColor = "var(--down)";
+
+                triggerAutoAlert(
+                    'trend',
+                    '🔴 STRONG TREND - BREAKOUT',
+                    'short',
+                    'Strong Trend Breakout'
+                );
+            } else {
+                actEl.innerText = "NEUTRAL - WAIT";
+                actEl.className = "action-bar neutral";
+                bigGapEl.style.color = "#ffffff";
+                scopeBg.style.borderColor = "var(--border)";
+                stopAlarm();
+            }
+
+            if (refVisualGold === 0 && useGold > 0) refVisualGold = useGold;
+            if (NOW - lastMomentumCheck > 400 && refVisualGold > 0) {
+                currentDiff = ((useGold - refVisualGold) / refVisualGold) * 100;
+                refVisualGold = useGold;
+                lastMomentumCheck = NOW;
+            }
+
+            const vPower = Math.min(Math.abs(currentDiff) * 1500, 50);
+            const vBar = document.getElementById('velocity-bar');
+
+            scopeBg.classList.remove('buy-flow', 'sell-flow');
+            if (currentDiff > 0.0005) {
+                vBar.style.left = "50%";
+                vBar.style.width = vPower + "%";
+                vBar.style.backgroundColor = "var(--cyan)";
+                scopeBg.classList.add('buy-flow');
+            } else if (currentDiff < -0.0005) {
+                vBar.style.left = (50 - vPower) + "%";
+                vBar.style.width = vPower + "%";
+                vBar.style.backgroundColor = "var(--down)";
+                scopeBg.classList.add('sell-flow');
+            } else {
+                vBar.style.width = "0%";
+            }
+        }
+
+        // LẮNG NGHE FIREBASE: TRADINGVIEW (XAU, CHOP, ADX)
+        onValue(goldRadarRef, (snap) => {
+            const d = snap.val();
+            if (d) {
+                data.gold = parseFloat(d.gold) || 0;
+                data.chop = parseFloat(d.chop) || 0;
+                data.adx = parseFloat(d.adx) || 0;
+                lastHeartbeat = Date.now();
+
+                if (appState === 0) inputEl.value = data.gold.toFixed(2);
+                if (dotEl.classList.contains('dead')) dotEl.classList.remove('dead');
+                render();
+            }
+        });
+
+        // LẮNG NGHE FIREBASE: TRADINGVIEW (ATR + 0.5)
+        onValue(goldAtrRef, (snap) => {
+            const d = snap.val();
+            if (d) {
+                const rawAtr = parseFloat(d.atr) || 0;
+                data.atr = rawAtr > 0 ? parseFloat((rawAtr + ATR_OFFSET).toFixed(2)) : 0;
+                render();
+            }
+        });
+
+        // LẮNG NGHE FIREBASE: MT5 ACCOUNT (BALANCE, PROFIT -> TỰ TÍNH LOT)
+        onValue(goldAccountRef, (snap) => {
+            const d = snap.val();
+            if (d) {
+                const bal = parseFloat(d.balance) || 0;
+                const pnl = parseFloat(d.profit)  || 0;
+
+                data.balance = bal;
+                updateText('acc-balance', '$' + bal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                updateLotCalc();
+
+                const pnlEl = document.getElementById('acc-profit');
+                const pnlStr = (pnl > 0 ? '+$' : pnl < 0 ? '-$' : '$') + Math.abs(pnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                updateText('acc-profit', pnlStr);
+                if (pnlEl) {
+                    if (pnl > 0) pnlEl.style.color = "var(--up)";
+                    else if (pnl < 0) pnlEl.style.color = "var(--down)";
+                    else pnlEl.style.color = "var(--text-dim)";
+                }
+            }
+        });
+
+        // WAKE LOCK, ALARM & VOICE
+        window.initTrading = function () {
+            if (!audioStarted) { audioCtx.resume(); audioStarted = true; }
+            stopAlarm();
+            requestWakeLock();
+        };
+
+        function playAlarmTone(type) {
+            if (isMuted || !audioStarted) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = type === 'long' ? 'sine' : 'sawtooth';
+            osc.frequency.setValueAtTime(type === 'long' ? 880 : 440, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(type === 'long' ? 440 : 220, audioCtx.currentTime + 0.5);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function speak(text) {
+            if (isMuted) return;
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'en-US'; msg.rate = 1.2;
+            window.speechSynthesis.speak(msg);
+        }
+
+        function startAlarm(type, voiceText) {
+            if (isAlarming) return;
+            isAlarming = true;
+            const actionText = voiceText || "Gold Signal Ready";
+            alarmInterval = setInterval(() => {
+                playAlarmTone(type);
+                speak(actionText);
+                if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            }, 1500);
+            setTimeout(stopAlarm, 4500);
+        }
+
+        function stopAlarm() {
+            isAlarming = false;
+            clearInterval(alarmInterval);
+            window.speechSynthesis.cancel();
+            if (navigator.vibrate) navigator.vibrate(0);
+        }
+
+        async function requestWakeLock() {
+            try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (err) {}
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') requestWakeLock();
+        });
+
+        setInterval(() => {
+            if (appState === 0 && Date.now() - lastHeartbeat > 5000) {
+                if (!dotEl.classList.contains('dead')) dotEl.classList.add('dead');
+            }
+        }, 1000);
+
+        window.handleLabelClick = function () {
+            if (appState === 0) {
+                appState = 1;
+                inputEl.readOnly = false;
+                inputEl.classList.add('manual-mode');
+                labelEl.innerText = "XAUUSD LIVE (MANUAL)";
+                labelEl.style.color = "var(--text-dim)";
+                inputEl.focus();
+            } else {
+                appState = 0;
+                inputEl.readOnly = true;
+                inputEl.classList.remove('manual-mode');
+                labelEl.innerText = "XAUUSD LIVE (AUTO)";
+                labelEl.style.color = "var(--cyan)";
+                if (data.gold > 0) inputEl.value = data.gold.toFixed(2);
+                render();
+            }
+        };
+
+        inputEl.addEventListener('input', () => {
+            if (appState === 1) render();
+        });
+
+        const persistFields = ['inp-gold', 'inp-chop', 'inp-adx', 'inp-atr'];
+        persistFields.forEach(id => {
+            const savedVal = localStorage.getItem(id);
+            const el = document.getElementById(id);
+            if (savedVal !== null) el.value = savedVal;
+            el.addEventListener('input', () => { localStorage.setItem(id, el.value); });
+        });
+
+        setTimeout(() => {
+            if (inpGold.value) captureDirection('gold');
+            if (inpChop.value) captureDirection('chop');
+            if (inpAdx.value)  captureDirection('adx');
+            if (inpAtr.value)  captureDirection('atr');
+            console.log("Auto-restored trading logic!");
+        }, 3000);
+    </script>
+</body>
+
+</html>
